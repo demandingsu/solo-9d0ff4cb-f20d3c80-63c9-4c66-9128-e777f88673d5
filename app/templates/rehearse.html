@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}试排台 · 互动剧场换装台{% endblock %}
+{% block content %}
+<section class="page-head rehearse-head">
+  <div>
+    <h1>互动试排台</h1>
+    <p class="page-sub" id="showTitle">正在载入试排会话…</p>
+  </div>
+  <div class="head-actions">
+    <a class="btn btn-small" href="/setup">✎ 返回录入</a>
+    <button class="btn btn-small" id="restartBtn" type="button">↻ 按当前剧目重新试排</button>
+  </div>
+</section>
+
+<div id="versionBanner" class="version-banner" hidden></div>
+
+<div id="startPanel" class="panel start-panel" hidden>
+  <h2>还没有试排会话</h2>
+  <p>当前已保存的剧目尚未开始试排。开始后会从首场与全部开场服装出发，逐场给出稳健换装提示。</p>
+  <button class="btn btn-primary btn-lg" id="startBtn">▶ 开始试排</button>
+</div>
+
+<div id="rehearseApp" hidden>
+  <nav class="breadcrumb" id="breadcrumb" aria-label="试排路径"></nav>
+
+  <div class="rehearse-grid">
+    <section class="panel stage-panel">
+      <div class="panel-head">
+        <h2 id="sceneTitle">场次</h2>
+        <span class="scene-tag" id="sceneTag"></span>
+      </div>
+      <div id="stageChecks" class="stage-checks"></div>
+      <h3 class="block-title">演员当前服装</h3>
+      <div id="costumeBoard" class="costume-board"></div>
+      <p class="hint-text" id="costumeNote"></p>
+    </section>
+
+    <section class="panel cue-panel" id="cuePanel">
+      <div class="panel-head"><h2>本场换装提示</h2><span class="cue-step">先看提示 · 再选下一场</span></div>
+      <div id="cueBody" class="cue-body"></div>
+    </section>
+  </div>
+
+  <section class="panel ending-panel">
+    <div class="panel-head">
+      <h2>场末 · 观众选择下一场</h2>
+      <span class="muted" id="endingHint">执行换装提示后开放接场选择</span>
+    </div>
+    <div id="nextChoices" class="next-choices"></div>
+  </section>
+
+  <details class="panel tree-panel">
+    <summary>🗺 接场探索记录（已保留的换装结果与分支）</summary>
+    <div id="treeView" class="tree-view"></div>
+  </details>
+</div>
+
+<div id="loadingMask" class="loading-mask" hidden><div class="spinner"></div><span>正在规划…</span></div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/rehearse.js') }}"></script>
+{% endblock %}

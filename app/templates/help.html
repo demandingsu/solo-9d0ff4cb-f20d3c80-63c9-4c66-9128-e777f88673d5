@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}规则与算法 · 互动剧场换装台{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>规则与算法说明</h1>
+  <p class="page-sub">把剧场换装约束写成一个带“全称分支”的记忆化规划问题。</p>
+</section>
+
+<div class="doc-grid">
+  <article class="doc-card">
+    <h2>录入与业务规则</h2>
+    <ul class="rule-list">
+      <li>剧目包含<strong>一个首场</strong>、<strong>1–4 名演员</strong>，每名演员有一套开场服装。</li>
+      <li>每个场次登记若干<strong>登台演员</strong>及其本场必须穿着的服装；同一演员在同场不能重复登记。</li>
+      <li>接场关系是一张<strong>有向无环图（DAG）</strong>：不能自环、不能重复边、不能成环。</li>
+      <li>每个场次至多安排一次换装，且换装对象必须是<strong>本场不登台</strong>的演员；换装在本场完成，对之后的场次生效。</li>
+      <li>观众只在<strong>场末</strong>选择下一场；系统给出的同一条提示必须对该场<strong>每一条出边</strong>都存在可演到终场的后续安排。</li>
+      <li>退回某场场末改选另一条接场时，<strong>该场已执行的换装结果保留</strong>；已探索过的分支节点也会复用。</li>
+      <li>修改开场服装（或任何录入）并保存后，可在试排台<strong>重新试排</strong>；旧会话与新版本不一致时页面会提示。</li>
+    </ul>
+  </article>
+
+  <article class="doc-card">
+    <h2>规划算法</h2>
+    <p>设当前进入场次 <code>s</code> 时的服装分配为状态 <code>C</code>（每名演员一套服装）。定义 <code>W(s, C)</code> 表示“从 <code>(s, C)</code> 可以一直演到终场”：</p>
+    <pre class="formula">W(s, C) = 入场检查通过（s 的每位登台演员都穿着 req(s,a)）
+  且 [ s 是终场
+       或 存在一个本场动作 h ∈ {不换装} ∪ {给一名 s 未登台演员换一套下游需要的服装}
+           使得 对每条接场边 s→t，都有 W(t, apply(h, C)) ]</pre>
+    <p>关键点是量词顺序：<strong>先选定一条提示 h，再对所有观众分支做全称判定</strong>；进入各分支后，每个场次会依据当时的服装重新求解自己的提示，因此不同分支可以有不同的后续换装序列。状态按 <code>(场次, 服装元组)</code> 记忆化；DAG 保证递归无环。</p>
+    <p>候选换装目标只取该演员在下游场次真正被要求的服装（换成任何无人要求的服装与“不换装”等价），候选按“不换装优先、演员顺序、服装名”稳定排序，因此首次找到的可行提示扰动最小、可复现。</p>
+  </article>
+
+  <article class="doc-card doc-card-wide">
+    <h2>无解时的冲突诊断</h2>
+    <p>若 <code>W(首场, 开场服装)</code> 找不到任何稳健提示，试排页会<strong>撤下换装提示</strong>，并递归沿失败分支收集：</p>
+    <ul class="rule-list">
+      <li><strong>服装要求冲突</strong>：具体场次、演员、所需服装、当前服装，以及“该演员本场登台、不能在本场换装”的原因与到达路径；</li>
+      <li><strong>一条提示顾不全的两难</strong>：枚举每个候选提示，列出它会卡死哪些接场分支（典型如两条分支的下一场要求同一名未登台演员穿两套互斥服装）。</li>
+    </ul>
+    <p>内置 <code>demo_conflict</code> 样板正是这种结构：首场后《舞会》要小夏穿“礼服红”、《战场》要小夏穿“铠甲”，而首场只有小夏一名未登台演员、只能换一次装，因此任何单条提示都无法同时覆盖两条接场。</p>
+  </article>
+
+  <article class="doc-card">
+    <h2>本地 / Docker 运行</h2>
+    <pre class="formula"># Docker Compose（推荐）
+docker compose up --build
+# 浏览器打开 http://localhost:8000
+
+# 不使用 Docker 时
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+gunicorn -w 1 -k gthread --threads 8 -b 0.0.0.0:8000 wsgi:app
+# 或： flask --app wsgi:app run -h 0.0.0.0 -p 8000</pre>
+    <p>剧目与试排会话保存在 <code>THEATER_DATA_DIR</code>（容器内 <code>/app/data</code>，Compose 命名卷 <code>theater-data</code>）；首次启动自动播种《样板剧〈站台与谢幕〉》。</p>
+  </article>
+
+  <article class="doc-card">
+    <h2>自测</h2>
+    <pre class="formula">python3 -m unittest discover -s tests -v</pre>
+    <p>测试覆盖：三个样板的校验与求解、可解样板上<strong>逐条路径按提示走完全程</strong>、冲突样板的冲突条目、环/超员/重复边校验、Flask API 全流程（保存 → 开始 → 执行 → 选场 → 退回另选保留结果 → 重置）。</p>
+  </article>
+</div>
+{% endblock %}

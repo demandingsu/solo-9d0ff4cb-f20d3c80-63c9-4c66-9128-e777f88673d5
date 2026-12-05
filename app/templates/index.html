@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}互动剧场换装台 · 首页{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-badge">INTERACTIVE THEATRE · COSTUME CUE CONSOLE</div>
+  <h1>互动剧场<span class="gold">换装台</span></h1>
+  <p class="hero-lede">
+    舞监录入首场、至多四名演员的开场服装、各场登台服装与不成环的接场关系；
+    系统为每场算出<strong>同一条能让所有观众接场都演完</strong>的换装提示。
+    观众在场末才选下一场，退回另选时，该场已执行的换装结果原样保留。
+  </p>
+  <div class="hero-actions">
+    <a class="btn btn-primary btn-lg" href="/rehearse">▶ 进入试排台</a>
+    <a class="btn btn-ghost btn-lg" href="/setup">✎ 录入 / 修改剧目</a>
+    <a class="btn btn-ghost btn-lg" href="/help">算法说明</a>
+  </div>
+</section>
+
+<section id="show-status" class="status-strip" data-loading="1">
+  <div class="status-card skeleton">正在读取当前剧目…</div>
+</section>
+
+<section class="feature-grid">
+  <article class="feature-card">
+    <div class="feature-icon">📋</div>
+    <h3>① 舞监录入</h3>
+    <p>维护 1–4 名演员与各自开场服装；逐场勾选登台演员并填写所需服装；用下拉关系构建无环接场图，可载入内置样板。</p>
+    <a class="link-arrow" href="/setup">去录入 →</a>
+  </article>
+  <article class="feature-card">
+    <div class="feature-icon">💡</div>
+    <h3>② 稳健换装提示</h3>
+    <p>试排时先按当前服装给出提示：每场至多更换一名<strong>本场未登台</strong>的演员。规划器用全称递归保证该提示对每一条接场分支都可行。</p>
+    <a class="link-arrow" href="/help">了解算法 →</a>
+  </article>
+  <article class="feature-card">
+    <div class="feature-icon">🎲</div>
+    <h3>③ 场末选场 · 可退回</h3>
+    <p>执行换装后才在场末选择下一场；沿分支试演、退回任意场末另选分支，该场换装结果与已探索分支都会保留。</p>
+    <a class="link-arrow" href="/rehearse">开始试排 →</a>
+  </article>
+  <article class="feature-card feature-card-warn">
+    <div class="feature-icon">⚠️</div>
+    <h3>无解即撤提示</h3>
+    <p>若开场服装或接场要求导致不存在稳健提示，页面撤下提示并列出冲突的场次、演员与服装要求（附分支两难解释），改完开场服装可重新试排。</p>
+    <a class="link-arrow" href="/setup?sample=demo_conflict">查看冲突样板 →</a>
+  </article>
+</section>
+
+<section class="howto">
+  <h2>三分钟演示路径</h2>
+  <ol class="steps">
+    <li><span class="step-num">1</span><div><strong>打开「舞监录入」</strong>，默认已载入《样板剧〈站台与谢幕〉》；可切换到「冲突示例」观察无解诊断，或直接保存自己的剧目。</div></li>
+    <li><span class="step-num">2</span><div><strong>进入「试排台」</strong>，在第一场按提示执行「苏晚：白纱裙 → 红舞裙」，然后在场末选择舞会分支或咖啡馆分支。</div></li>
+    <li><span class="step-num">3</span><div><strong>沿提示演到终场</strong>，再用面包屑退回第一场，选择另一条接场——首场的换装结果仍在，两条分支各自的后续提示都能演完。</div></li>
+    <li><span class="step-num">4</span><div><strong>回到录入页修改开场服装并保存</strong>，试排台会提示版本变化，一键「重新试排」即可按新开场重算。</div></li>
+  </ol>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/index.js') }}"></script>
+{% endblock %}

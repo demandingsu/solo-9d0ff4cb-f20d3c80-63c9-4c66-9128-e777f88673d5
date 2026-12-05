@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}互动剧场换装台{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/theater.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AD%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="curtain-top" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mask">🎭</span>
+      <span class="brand-text">互动剧场<span class="brand-sub">换装台</span></span>
+    </a>
+    <nav class="nav">
+      <a href="/" class="{% if request.path == '/' %}active{% endif %}">首页</a>
+      <a href="/setup" class="{% if request.path == '/setup' %}active{% endif %}">舞监录入</a>
+      <a href="/rehearse" class="{% if request.path == '/rehearse' %}active{% endif %}">试排台</a>
+      <a href="/help" class="{% if request.path == '/help' %}active{% endif %}">规则与算法</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="footer">
+    <span>互动剧场换装台 · Flask + Docker Compose · 每场至多一名未登台演员换装 · 同条提示覆盖全部接场</span>
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

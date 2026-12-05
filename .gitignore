@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# 运行期数据（首次启动自动从 samples 播种）
+/data/
+data/*.json
+data/sessions/
+
+# 本地工具产物
+/tmp/
+*.log
+.DS_Store

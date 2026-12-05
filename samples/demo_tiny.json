@@ -1,0 +1,41 @@
+{
+  "name": "极简示例《后台到谢幕》（线性·可解）",
+  "description": "2 名演员、3 个场次的单一线性接场，适合快速体验逐场换装提示与退回另选。",
+  "first_scene_id": "s1",
+  "actors": [
+    {"id": "a1", "name": "周衡"},
+    {"id": "a2", "name": "沈青"}
+  ],
+  "opening": {
+    "a1": "便装",
+    "a2": "便装"
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "第一场·后台",
+      "requirements": [
+        {"actor": "a2", "costume": "便装"}
+      ]
+    },
+    {
+      "id": "s2",
+      "name": "第二场·舞台对峙",
+      "requirements": [
+        {"actor": "a1", "costume": "西装"}
+      ]
+    },
+    {
+      "id": "s3",
+      "name": "终场·谢幕",
+      "requirements": [
+        {"actor": "a1", "costume": "西装"},
+        {"actor": "a2", "costume": "晚礼服"}
+      ]
+    }
+  ],
+  "edges": [
+    {"from": "s1", "to": "s2"},
+    {"from": "s2", "to": "s3"}
+  ]
+}

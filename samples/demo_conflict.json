@@ -1,0 +1,60 @@
+{
+  "name": "冲突示例《舞会还是战场》（无解）",
+  "description": "首场后观众可选择舞会或战场两条接场；唯一未登台的小夏在两条分支的下一场需要互斥的服装，同一条提示无法两全，系统应撤下提示并列出冲突场次与服装要求。",
+  "first_scene_id": "s1",
+  "actors": [
+    {"id": "a1", "name": "阿明"},
+    {"id": "a2", "name": "小夏"}
+  ],
+  "opening": {
+    "a1": "日常装",
+    "a2": "日常装"
+  },
+  "scenes": [
+    {
+      "id": "s1",
+      "name": "序幕·客厅",
+      "requirements": [
+        {"actor": "a1", "costume": "日常装"}
+      ]
+    },
+    {
+      "id": "s2",
+      "name": "分支甲·舞会",
+      "requirements": [
+        {"actor": "a2", "costume": "礼服红"},
+        {"actor": "a1", "costume": "日常装"}
+      ]
+    },
+    {
+      "id": "s3",
+      "name": "分支乙·战场",
+      "requirements": [
+        {"actor": "a2", "costume": "铠甲"},
+        {"actor": "a1", "costume": "日常装"}
+      ]
+    },
+    {
+      "id": "s4",
+      "name": "舞会谢幕",
+      "requirements": [
+        {"actor": "a2", "costume": "礼服红"},
+        {"actor": "a1", "costume": "日常装"}
+      ]
+    },
+    {
+      "id": "s5",
+      "name": "战场谢幕",
+      "requirements": [
+        {"actor": "a2", "costume": "铠甲"},
+        {"actor": "a1", "costume": "日常装"}
+      ]
+    }
+  ],
+  "edges": [
+    {"from": "s1", "to": "s2"},
+    {"from": "s1", "to": "s3"},
+    {"from": "s2", "to": "s4"},
+    {"from": "s3", "to": "s5"}
+  ]
+}

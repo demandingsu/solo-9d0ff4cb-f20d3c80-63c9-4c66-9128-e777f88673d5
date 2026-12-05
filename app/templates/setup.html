@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}舞监录入 · 互动剧场换装台{% endblock %}
+{% block content %}
+<section class="page-head">
+  <h1>舞监录入台</h1>
+  <p class="page-sub">录入首场、演员开场服装、各场登台服装与不成环接场关系。保存后即可到试排台按提示排演。</p>
+</section>
+
+<div class="setup-layout">
+  <div class="editor-column">
+    <div class="panel">
+      <div class="panel-head">
+        <h2>剧目与首场</h2>
+        <div class="sample-bar" id="sampleBar">
+          <span class="muted">载入样板：</span>
+          <button type="button" class="btn btn-small" data-sample="demo_solvable">双线合流（可解）</button>
+          <button type="button" class="btn btn-small btn-warn" data-sample="demo_conflict">三岔冲突（无解）</button>
+          <button type="button" class="btn btn-small" data-sample="demo_tiny">极简线性</button>
+          <button type="button" class="btn btn-small" id="blankBtn">空白模板</button>
+        </div>
+      </div>
+      <div class="form-row">
+        <label for="showName">剧目名称</label>
+        <input id="showName" type="text" maxlength="60" placeholder="例如：《雨夜换装》">
+      </div>
+      <div class="form-row">
+        <label for="firstSceneSelect">首场（观众从此场开始）</label>
+        <select id="firstSceneSelect"></select>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>演员与开场服装 <span class="count-pill" id="actorCount">0/4</span></h2>
+        <button type="button" class="btn btn-small btn-primary" id="addActorBtn">＋ 添加演员</button>
+      </div>
+      <div id="actorList" class="actor-list"></div>
+      <p class="hint-text">每名演员一套开场服装；试排从首场开始时，全部演员穿着各自的开场服装。</p>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>场次与登台服装</h2>
+        <button type="button" class="btn btn-small btn-primary" id="addSceneBtn">＋ 添加场次</button>
+      </div>
+      <div id="sceneList" class="scene-list"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>接场关系（必须不成环）</h2>
+        <button type="button" class="btn btn-small btn-primary" id="addEdgeBtn">＋ 添加接场</button>
+      </div>
+      <div id="edgeList" class="edge-list"></div>
+      <p class="hint-text">关系表示“场末观众可以选择的下一场”；一个场次可以有多条出边（分支），也可以没有出边（终场）。</p>
+    </div>
+
+    <div class="action-bar">
+      <button type="button" class="btn btn-primary btn-lg" id="checkBtn">🔍 检查方案（不保存）</button>
+      <button type="button" class="btn btn-lg" id="saveBtn">💾 保存剧目</button>
+      <button type="button" class="btn btn-gold btn-lg" id="saveRehearseBtn">保存并开始试排 →</button>
+    </div>
+    <div id="saveMeta" class="save-meta"></div>
+  </div>
+
+  <aside class="analysis-column">
+    <div class="panel analysis-panel" id="analysisPanel">
+      <div class="panel-head"><h2>方案检查 / 冲突清单</h2></div>
+      <div id="analysisBody" class="analysis-body">
+        <p class="muted">点击「检查方案」后，这里会显示规划结果：是否存在覆盖全部接场的换装提示、根提示内容，或无解时冲突的场次与服装要求。</p>
+      </div>
+    </div>
+    <div class="panel tips-panel">
+      <h2>录入要点</h2>
+      <ul class="rule-list compact">
+        <li>场次中勾选「登台」的演员必须穿着所填服装登场；未勾选的演员才允许在本场换装。</li>
+        <li>换装目标请填写与后续场次<strong>完全一致</strong>的服装名称（含标点）。</li>
+        <li>最多 4 名演员；每场最多换 1 人、每人每场最多一次变化。</li>
+        <li>接场图若成环，保存会被拒绝。</li>
+      </ul>
+    </div>
+  </aside>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/setup.js') }}"></script>
+{% endblock %}

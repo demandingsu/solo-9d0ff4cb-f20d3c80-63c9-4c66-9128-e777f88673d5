@@ -1,0 +1,17 @@
+services:
+  theater-console:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: theater-dress-console:latest
+    container_name: theater-dress-console
+    ports:
+      - "8000:8000"
+    volumes:
+      - theater-data:/app/data
+    environment:
+      - THEATER_DATA_DIR=/app/data
+    restart: unless-stopped
+
+volumes:
+  theater-data:
