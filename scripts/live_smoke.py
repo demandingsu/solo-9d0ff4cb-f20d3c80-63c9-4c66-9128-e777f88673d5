@@ -150,21 +150,70 @@ def main() -> int:
     n2_again, sess = choose("n1", "s2")
     check("重复选择已探索分支复用 n2", n2_again == "n2", n2_again)
 
-    # 冲突样板：无解撤提示，禁止执行/选场
+    # 冲突样板（报幕前缀版）：无解撤提示，禁止执行/选场；合流清单 + 最短路线
     _, conf = call("POST", "/api/show", {"model": sample("demo_conflict")}, 200)
     check("冲突样板分析为无解", conf["analysis"]["feasible"] is False)
-    cscenes = {c["scene_id"] for c in conf["analysis"]["conflicts"]}
+    cconflicts = conf["analysis"]["conflicts"]
+    cscenes = {c["scene_id"] for c in cconflicts}
     check("冲突清单包含 s2/s3", {"s2", "s3"} <= cscenes, str(cscenes))
+    cby_key = {(c["scene_id"], c["required"]): c for c in cconflicts}
+    check("合流清单列全《舞会》的两种错误入场服装",
+          sorted(cby_key[("s2", "礼服红")]["current_options"]) == ["日常装", "铠甲"],
+          str(cby_key[("s2", "礼服红")].get("current_options")))
+    check("合流清单列全《战场》的两种错误入场服装",
+          sorted(cby_key[("s3", "铠甲")]["current_options"]) == ["日常装", "礼服红"],
+          str(cby_key[("s3", "铠甲")].get("current_options")))
+    check("冲突诊断含报幕层共 4 个分支两难",
+          len(conf["analysis"]["dilemmas"]) == 4,
+          str(len(conf["analysis"]["dilemmas"])))
+
+    _, ar1 = call("POST", "/api/analyze/route", {
+        "model": sample("demo_conflict"),
+        "target": {"scene_id": "s2", "actor_id": "a2",
+                   "required": "礼服红", "current": "铠甲"},
+    }, 200)
+    r1 = ar1.get("route") or {}
+    check("录入页路线(s2/铠甲)：s0→s1→s2 三场，s1 换装 日常装→铠甲",
+          [s["scene_id"] for s in r1.get("steps", [])] == ["s0", "s1", "s2"]
+          and r1.get("scene_count") == 3 and r1.get("change_count") == 1
+          and r1["steps"][1]["action"]["to"] == "铠甲"
+          and r1["steps"][0]["action_kind"] == "noop",
+          json.dumps(r1, ensure_ascii=False)[:300])
+
+    _, ar2 = call("POST", "/api/analyze/route", {
+        "model": sample("demo_conflict"),
+        "target": {"scene_id": "s3", "actor_id": "a2",
+                   "required": "铠甲", "current": "日常装"},
+    }, 200)
+    r2 = ar2.get("route") or {}
+    check("录入页路线(s3/日常装)：s0→s1→s3 三场且沿途不换装",
+          [s["scene_id"] for s in r2.get("steps", [])] == ["s0", "s1", "s3"]
+          and r2.get("change_count") == 0
+          and all(s["action_kind"] == "noop" for s in r2["steps"][:-1]),
+          json.dumps(r2, ensure_ascii=False)[:300])
 
     _, cs = call("POST", "/api/rehearsal/start", {"reset": True}, 200)
     csid = cs["session"]["id"]
-    check("冲突会话根提示 status=conflict",
-          cs["session"]["nodes"]["n1"]["hint"]["status"] == "conflict")
+    check("冲突会话根节点为报幕 s0 且提示 status=conflict",
+          cs["session"]["nodes"]["n1"]["scene_id"] == "s0"
+          and cs["session"]["nodes"]["n1"]["hint"]["status"] == "conflict")
     _, ap = call("POST", f"/api/rehearsal/{csid}/nodes/n1/apply", {}, 409)
     check("无解提示禁止执行换装", ap.get("code") == "hint_conflict", str(ap)[:200])
     _, ch2 = call("POST", f"/api/rehearsal/{csid}/nodes/n1/choose",
                   {"next_scene_id": "s2"}, 409)
     check("无解场次选场被拦截", ch2.get("code") == "hint_not_applied", str(ch2)[:200])
+
+    _, nr = call("POST", f"/api/rehearsal/{csid}/nodes/n1/route", {
+        "target": {"scene_id": "s3", "actor_id": "a2",
+                   "required": "铠甲", "current": "礼服红"},
+    }, 200)
+    nr_route = nr.get("route") or {}
+    check("试排页快照路线(s3/礼服红)：按 n1 入场状态走到战场，s1 换礼服红",
+          [s["scene_id"] for s in nr_route.get("steps", [])] == ["s0", "s1", "s3"]
+          and nr_route.get("change_count") == 1
+          and nr_route["steps"][1]["action"]["to"] == "礼服红"
+          and nr_route["steps"][-1]["conflict"]["current"] == "礼服红",
+          json.dumps(nr_route, ensure_ascii=False)[:300])
 
     # 恢复可解样板并重置，给网页演示留一个干净首场
     call("POST", "/api/show", {"model": sample("demo_solvable")}, 200)

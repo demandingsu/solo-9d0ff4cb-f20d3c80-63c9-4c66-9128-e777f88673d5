@@ -40,7 +40,11 @@ class ApiAndRehearsalTests(unittest.TestCase):
 
         r = self.client.get("/api/samples/demo_conflict")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.get_json()["model"]["first_scene_id"], "s1")
+        self.assertEqual(r.get_json()["model"]["first_scene_id"], "s0")
+        self.assertEqual(
+            [s["id"] for s in r.get_json()["model"]["scenes"]][:2],
+            ["s0", "s1"],
+        )
 
         r = self.client.get("/api/show")
         data = r.get_json()
@@ -53,9 +57,20 @@ class ApiAndRehearsalTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
         data = r.get_json()
         self.assertFalse(data["analysis"]["feasible"])
-        conflict_scenes = {c["scene_id"] for c in data["analysis"]["conflicts"]}
+        conflicts = data["analysis"]["conflicts"]
+        conflict_scenes = {c["scene_id"] for c in conflicts}
         self.assertIn("s2", conflict_scenes)
         self.assertIn("s3", conflict_scenes)
+        # 合流后的清单必须列全每条冲突的错误入场服装（报幕前缀回归）
+        by_key = {(c["scene_id"], c["required"]): c for c in conflicts}
+        self.assertEqual(
+            sorted(by_key[("s2", "礼服红")]["current_options"]),
+            ["日常装", "铠甲"],
+        )
+        self.assertEqual(
+            sorted(by_key[("s3", "铠甲")]["current_options"]),
+            ["日常装", "礼服红"],
+        )
         version = data["wrapper"]["version"]
 
         bad = sample("demo_solvable")
@@ -71,6 +86,105 @@ class ApiAndRehearsalTests(unittest.TestCase):
         r = self.post_json("/api/analyze", {"model": sample("demo_conflict")})
         self.assertEqual(r.status_code, 200)
         self.assertFalse(r.get_json()["analysis"]["feasible"])
+
+    def test_analyze_route_uses_checked_draft_and_returns_shortest_route(self):
+        """录入页路线接口：草稿起点=首场+开场；每个错误服装变体一条最短路线。"""
+        model = sample("demo_conflict")
+        r = self.post_json(
+            "/api/analyze/route",
+            {
+                "model": model,
+                "target": {
+                    "scene_id": "s2", "actor_id": "a2",
+                    "required": "礼服红", "current": "铠甲",
+                },
+            },
+        )
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        route = r.get_json()["route"]
+        self.assertIsNotNone(route)
+        self.assertEqual(
+            [s["scene_id"] for s in route["steps"]], ["s0", "s1", "s2"]
+        )
+        self.assertEqual(route["scene_count"], 3)
+        self.assertEqual(route["change_count"], 1)
+        change_step = route["steps"][1]
+        self.assertEqual(change_step["action_kind"], "change")
+        self.assertEqual(change_step["action"]["actor_id"], "a2")
+        self.assertEqual(change_step["action"]["from"], "日常装")
+        self.assertEqual(change_step["action"]["to"], "铠甲")
+        self.assertEqual(route["steps"][0]["action_kind"], "noop")
+        self.assertEqual(route["steps"][-1]["conflict"]["current"], "铠甲")
+
+        # 另一个变体（日常装）应给出全程不换装的同长路线
+        r2 = self.post_json(
+            "/api/analyze/route",
+            {
+                "model": model,
+                "target": {
+                    "scene_id": "s3", "actor_id": "a2",
+                    "required": "铠甲", "current": "日常装",
+                },
+            },
+        )
+        route2 = r2.get_json()["route"]
+        self.assertEqual(
+            [s["scene_id"] for s in route2["steps"]], ["s0", "s1", "s3"]
+        )
+        self.assertEqual(route2["change_count"], 0)
+        self.assertTrue(all(s["action_kind"] == "noop" for s in route2["steps"][:-1]))
+
+    def test_analyze_route_validation(self):
+        r = self.post_json("/api/analyze/route", {"model": sample("demo_conflict")})
+        self.assertEqual(r.status_code, 400)
+        r = self.post_json(
+            "/api/analyze/route",
+            {"model": sample("demo_conflict"), "target": {"scene_id": "s2"}},
+        )
+        self.assertEqual(r.status_code, 400)
+        bad = sample("demo_conflict")
+        bad["first_scene_id"] = "missing"
+        r = self.post_json(
+            "/api/analyze/route",
+            {"model": bad, "target": {"scene_id": "s2", "actor_id": "a2"}},
+        )
+        self.assertEqual(r.status_code, 422)
+
+    def test_rehearsal_node_route_uses_session_snapshot(self):
+        """试排页路线接口：以会话快照剧目与节点入场服装为起点。"""
+        self.post_json("/api/show", {"model": sample("demo_conflict")})
+        r = self.post_json("/api/rehearsal/start", {"reset": True})
+        sess = r.get_json()["session"]
+        sid = sess["id"]
+        root = sess["nodes"]["n1"]
+        self.assertEqual(root["scene_id"], "s0")
+        self.assertEqual(root["hint"]["status"], "conflict")
+
+        r = self.client.post(
+            f"/api/rehearsal/{sid}/nodes/n1/route",
+            json={
+                "target": {
+                    "scene_id": "s3", "actor_id": "a2",
+                    "required": "铠甲", "current": "礼服红",
+                }
+            },
+        )
+        self.assertEqual(r.status_code, 200, r.get_data(as_text=True))
+        body = r.get_json()
+        self.assertEqual(body["origin_node_id"], "n1")
+        route = body["route"]
+        self.assertEqual(
+            [s["scene_id"] for s in route["steps"]], ["s0", "s1", "s3"]
+        )
+        self.assertEqual(route["change_count"], 1)
+        self.assertEqual(route["steps"][1]["action"]["to"], "礼服红")
+
+        # 不存在的会话/节点 -> 404
+        r = self.client.post(
+            "/api/rehearsal/rs_nope/nodes/n1/route",
+            json={"target": {"scene_id": "s3", "actor_id": "a2"}},
+        )
+        self.assertEqual(r.status_code, 404)
 
     def test_full_rehearsal_branch_retention_and_back_choose(self):
         # 确保从可解样板开始

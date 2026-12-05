@@ -109,7 +109,21 @@ class ConflictSampleTests(unittest.TestCase):
         cls.report = parse_model(cls.raw)
         assert cls.report.ok, cls.report.errors
         cls.show = cls.report.show
+        cls.planner = Planner(cls.show)
         cls.analysis = analyze_model(cls.raw)["analysis"]
+
+    def test_sample_starts_with_all_cast_announcement(self):
+        """新样板：全员登台的报幕 s0 打头，再接原首场 s1。"""
+        self.assertEqual(self.show.first_id, "s0")
+        s0 = self.show.scenes["s0"]
+        self.assertEqual(set(s0.req), {"a1", "a2"})  # 全员登台
+        self.assertEqual(s0.req["a1"], self.raw["opening"]["a1"])
+        self.assertEqual(s0.req["a2"], self.raw["opening"]["a2"])
+        self.assertIn(("s0", "s1"), self.show.edges)
+        self.assertEqual(
+            [list(p) for p in sorted(tuple(p) for p in enumerate_paths(self.show))],
+            [["s0", "s1", "s2", "s4"], ["s0", "s1", "s3", "s5"]],
+        )
 
     def test_infeasible_and_conflicts_listed(self):
         self.assertFalse(self.analysis["feasible"])
@@ -118,24 +132,218 @@ class ConflictSampleTests(unittest.TestCase):
         scenes = {(c["scene_id"], c["actor_id"], c["required"]) for c in self.analysis["conflicts"]}
         self.assertIn(("s2", "a2", "礼服红"), scenes)
         self.assertIn(("s3", "a2", "铠甲"), scenes)
-        # 每个候选提示（不换装 / 换红 / 换甲）都顾不全分支
-        self.assertEqual(len(self.analysis["dilemmas"]), 3)
+        # s0 报幕只有“不换装”一个候选且挡住 s1；s1 三个候选各顾不全 -> 4 个两难
+        self.assertEqual(len(self.analysis["dilemmas"]), 4)
         labels = [d["hint_label"] for d in self.analysis["dilemmas"]]
         self.assertTrue(any("不换装" in x for x in labels))
         self.assertTrue(any("礼服红" in x for x in labels))
         self.assertTrue(any("铠甲" in x for x in labels))
 
+    def test_conflict_merges_all_erroneous_entry_costumes(self):
+        """回归：报幕前缀多一层递归后，父层合流不得覆盖子层合并的 current_options。"""
+        by_key = {
+            (c["scene_id"], c["actor_id"], c["required"]): c
+            for c in self.analysis["conflicts"]
+        }
+        dance = by_key[("s2", "a2", "礼服红")]
+        battlefield = by_key[("s3", "a2", "铠甲")]
+        # 《舞会》要礼服红：无换装路线以“日常装”入场；走“换铠甲”候选则以“铠甲”入场
+        self.assertEqual(
+            sorted(dance["current_options"]), ["日常装", "铠甲"]
+        )
+        self.assertEqual(dance["current"], "日常装")
+        # 《战场》要铠甲：错误入场服装为“日常装”与“礼服红”
+        self.assertEqual(
+            sorted(battlefield["current_options"]), ["日常装", "礼服红"]
+        )
+
+        # 直接调 diagnose 顶层（与 /api/analyze 同一起点）结论一致
+        conflicts, _ = self.planner.diagnose(
+            "s0", self.planner.encode(dict(self.show.opening))
+        )
+        direct = {
+            (c["scene_id"], c["required"]): c["current_options"] for c in conflicts
+        }
+        self.assertEqual(sorted(direct[("s2", "礼服红")]), ["日常装", "铠甲"])
+        self.assertEqual(sorted(direct[("s3", "铠甲")]), ["日常装", "礼服红"])
+
     def test_conflict_diagnosis_directly(self):
-        p = Planner(self.show)
-        c0 = p.encode(dict(self.show.opening))
-        ok, _ = p.solve_state("s1", c0)
+        c0 = self.planner.encode(dict(self.show.opening))
+        ok, _ = self.planner.solve_state("s0", c0)
         self.assertFalse(ok)
-        conflicts, dilemmas = p.diagnose("s1", c0)
+        conflicts, dilemmas = self.planner.diagnose("s0", c0)
         self.assertTrue(conflicts)
         msgs = " ".join(c["message"] for c in conflicts)
         self.assertIn("舞会", msgs)
         self.assertIn("战场", msgs)
         self.assertTrue(dilemmas)
+
+    def test_shortest_routes_for_every_variant(self):
+        cases = [
+            # target, expected scene chain, expected (scene -> action to next)
+            ("s2", "a2", "礼服红", "日常装", ["s0", "s1", "s2"],
+             {"s0": None, "s1": None}),
+            ("s2", "a2", "礼服红", "铠甲", ["s0", "s1", "s2"],
+             {"s0": None, "s1": ("a2", "日常装", "铠甲")}),
+            ("s3", "a2", "铠甲", "日常装", ["s0", "s1", "s3"],
+             {"s0": None, "s1": None}),
+            ("s3", "a2", "铠甲", "礼服红", ["s0", "s1", "s3"],
+             {"s0": None, "s1": ("a2", "日常装", "礼服红")}),
+        ]
+        c0 = dict(self.show.opening)
+        for ts, ta, req, cur, chain, actions in cases:
+            route = self.planner.shortest_reproduction(
+                "s0", c0, ts, ta, req, cur
+            )
+            self.assertIsNotNone(route, f"route missing for {ts}/{cur}")
+            self.assertEqual(
+                [s["scene_id"] for s in route["steps"]], chain, cur
+            )
+            self.assertEqual(route["scene_count"], len(chain))
+            self.assertEqual(
+                route["change_count"],
+                sum(1 for v in actions.values() if v is not None),
+            )
+            for step in route["steps"][:-1]:
+                want = actions[step["scene_id"]]
+                if want is None:
+                    self.assertEqual(step["action_kind"], "noop", step)
+                    self.assertIsNone(step["action"])
+                else:
+                    self.assertEqual(step["action_kind"], "change", step)
+                    self.assertEqual(
+                        (step["action"]["actor_id"],
+                         step["action"]["from"],
+                         step["action"]["to"]),
+                        want,
+                    )
+            last = route["steps"][-1]
+            self.assertEqual(last["action_kind"], "endpoint")
+            self.assertEqual(last["conflict"]["current"], cur)
+            self.assertEqual(last["conflict"]["required"], req)
+            # 路线元信息回显起点/目标
+            self.assertEqual(route["start"]["scene_id"], "s0")
+            self.assertEqual(route["target"]["current"], cur)
+
+    def test_route_transitions_follow_candidate_and_blocked_rule(self):
+        """独立枚举所有“候选动作 -> 仍无解接场”的复现链，验证 BFS 路线最短且合法。"""
+        c0 = self.planner.encode(dict(self.show.opening))
+        target = ("s2", "a2", "礼服红", "铠甲")
+        route = self.planner.shortest_reproduction("s0", c0, *target)
+        chain = [s["scene_id"] for s in route["steps"]]
+
+        # 1) 路线每一跳都必须是规划器候选动作之一，且跳向执行后仍无解的接场
+        state = c0
+        for i, step in enumerate(route["steps"][:-1]):
+            sid = step["scene_id"]
+            if step["action_kind"] == "change":
+                dto = step["action"]
+                action = {k: dto[k] for k in ("actor_id", "from", "to")}
+            else:
+                action = None
+            candidates = self.planner.candidate_actions(sid, state)
+            self.assertIn(action, candidates, f"action not candidate at {sid}")
+            nxt = self.planner.apply_action(state, action)
+            next_sid = route["steps"][i + 1]["scene_id"]
+            self.assertIn(next_sid, self.show.succ[sid])
+            self.assertFalse(
+                self.planner.solve_state(next_sid, nxt)[0],
+                f"route followed a feasible branch at {sid}->{next_sid}",
+            )
+            state = nxt
+        # 终点确实是目标变体冲突
+        self.assertTrue(self.planner.entry_violations(chain[-1], state))
+
+        # 2) 暴力 DFS 枚举全部合法复现链长度，BFS 长度必须等于最小值
+        def enumerate_lengths(sid, state, depth, acc):
+            hit = self.planner._violation_match(
+                sid, state, target[1], target[2], target[3]
+            )
+            if hit is not None:
+                acc.append(depth)
+                return
+            if self.planner.entry_violations(sid, state):
+                return
+            for action in self.planner.candidate_actions(sid, state):
+                ns = self.planner.apply_action(state, action)
+                for t in self.show.succ.get(sid, ()):  # type: ignore[arg-type]
+                    if not self.planner.solve_state(t, ns)[0]:
+                        enumerate_lengths(t, ns, depth + 1, acc)
+
+        lengths: list[int] = []
+        enumerate_lengths("s0", c0, 1, lengths)
+        self.assertTrue(lengths)
+        self.assertEqual(route["scene_count"], min(lengths))
+
+    def test_route_uses_arbitrary_snapshot_origin(self):
+        """试排页语义：起点可以是某个会话节点的场次与入场服装，而非首场开场。"""
+        # 模拟沿根提示执行“小夏 日常装→礼服红”后进入 s1 的快照状态
+        state_at_s1 = self.planner.apply_action(
+            self.planner.encode(dict(self.show.opening)),
+            {"actor_id": "a2", "from": "日常装", "to": "礼服红"},
+        )
+        route = self.planner.shortest_reproduction(
+            "s1",
+            self.planner.decode(state_at_s1),
+            "s3", "a2", "铠甲", "礼服红",
+        )
+        self.assertIsNotNone(route)
+        self.assertEqual(
+            [s["scene_id"] for s in route["steps"]], ["s1", "s3"]
+        )
+        self.assertEqual(route["steps"][0]["action_kind"], "noop")
+        self.assertEqual(route["steps"][-1]["conflict"]["current"], "礼服红")
+
+
+class ShortestRouteGraphTests(unittest.TestCase):
+    """构造“短路线直达冲突 / 长路线绕场”的 DAG，验证 BFS 取场次最少者。"""
+
+    def _show(self, raw):
+        report = parse_model(raw)
+        assert report.ok, report.errors
+        return report.show
+
+    def test_short_chain_beats_long_chain(self):
+        raw = {
+            "name": "长短路线",
+            "first_scene_id": "s0",
+            "actors": [{"id": "a1", "name": "甲"}],
+            "opening": {"a1": "衣A"},
+            "scenes": [
+                {"id": "s0", "name": "起点",
+                 "requirements": [{"actor": "a1", "costume": "衣A"}]},
+                {"id": "s1", "name": "短冲突场",
+                 "requirements": [{"actor": "a1", "costume": "衣B"}]},
+                {"id": "s2", "name": "绕场一",
+                 "requirements": [{"actor": "a1", "costume": "衣A"}]},
+                {"id": "s3", "name": "绕场二",
+                 "requirements": [{"actor": "a1", "costume": "衣A"}]},
+            ],
+            "edges": [
+                {"from": "s0", "to": "s1"},
+                {"from": "s0", "to": "s2"},
+                {"from": "s2", "to": "s3"},
+                {"from": "s3", "to": "s1"},
+            ],
+        }
+        show = self._show(raw)
+        p = Planner(show)
+        route = p.shortest_reproduction(
+            "s0", dict(show.opening), "s1", "a1", "衣B", "衣A"
+        )
+        self.assertIsNotNone(route)
+        self.assertEqual([s["scene_id"] for s in route["steps"]], ["s0", "s1"])
+        self.assertEqual(route["scene_count"], 2)
+
+    def test_target_absent_returns_none(self):
+        raw = load_sample("demo_tiny")
+        show = parse_model(raw).show
+        p = Planner(show)
+        self.assertIsNone(
+            p.shortest_reproduction(
+                show.first_id, dict(show.opening), "s99", "a1", "x", "y"
+            )
+        )
 
 
 class TinySampleTests(unittest.TestCase):

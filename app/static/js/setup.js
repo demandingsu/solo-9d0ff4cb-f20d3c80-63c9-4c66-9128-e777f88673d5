@@ -1,9 +1,19 @@
 /* 舞监录入台：剧目模型编辑、校验/分析结果渲染、保存与示例载入 */
 (function () {
   "use strict";
-  const { esc, toast, api } = window.Theater;
+  const {
+    esc,
+    toast,
+    api,
+    conflictListHTML,
+    openRoute,
+    openRouteLoading,
+    openRouteError,
+  } = window.Theater;
 
-  const state = { model: null };
+  // checkedModel 始终是最近一次「检查方案 / 保存」所对应的草稿快照，
+  // 复现路线接口只取这份本次检查的草稿（而非编辑器里可能已再改动的内容）。
+  const state = { model: null, checkedModel: null };
 
   const $ = (sel) => document.querySelector(sel);
   const els = {
@@ -245,20 +255,9 @@
         });
       }
       if (a.conflicts && a.conflicts.length) {
-        html += "<h3 class='block-title'>冲突的场次与服装要求</h3><div class='conflict-list'>";
-        a.conflicts.forEach((c) => {
-          const currents = (c.current_options && c.current_options.length) ? c.current_options : [c.current];
-          html += `<div class="conflict-item">
-            <div class="ci-title">🎬 《${esc(c.scene_name)}》 · ${esc(c.actor_name)}</div>
-            <div class="ci-row">
-              <span class="costume-chip chip-required">需要：${esc(c.required)}</span>
-              <span class="costume-chip chip-current">当前：${currents.map(esc).join(" / ")}</span>
-            </div>
-            <p class="ci-msg">${esc(c.message)}</p>
-            ${c.trail && c.trail.length ? `<p class="ci-msg">到达路径：${c.trail.map(esc).join(" → ")}</p>` : ""}
-          </div>`;
-        });
-        html += "</div>";
+        html += "<h3 class='block-title'>冲突的场次与服装要求（每条已列全错误入场服装）</h3>";
+        html += '<p class="hint-text" style="margin:0 0 4px">同一条“需要服装”可能在不同失败路线上以不同的错误入场服装出现；点击任一错误服装，查看从本次检查草稿起点出发、经过场次最少的复现路线与沿途换装标注。</p>';
+        html += conflictListHTML(a.conflicts);
       }
     }
     els.analysisBody.innerHTML = html;
@@ -424,9 +423,10 @@
 
   async function runCheck() {
     if (!state.model) return;
+    state.checkedModel = clone(state.model); // 本次检查的草稿快照
     window.Theater.loading(true);
     try {
-      const payload = await api("/api/analyze", { method: "POST", body: { model: state.model } });
+      const payload = await api("/api/analyze", { method: "POST", body: { model: state.checkedModel } });
       renderAnalysis(payload);
     } catch (err) {
       els.analysisBody.innerHTML = `<div class="alert alert-error">检查失败：${esc(err.message)}</div>`;
@@ -435,7 +435,32 @@
     }
   }
 
+  async function openDraftRoute(btn) {
+    const target = {
+      scene_id: btn.dataset.sceneId,
+      actor_id: btn.dataset.actorId,
+      required: btn.dataset.required || "",
+      current: btn.dataset.current || "",
+    };
+    const label = `《${btn.dataset.sceneName || target.scene_id}》· ${btn.dataset.actorName || target.actor_id} · 错误入场“${target.current}”`;
+    openRouteLoading(label);
+    try {
+      const model = state.checkedModel || state.model;
+      const data = await api("/api/analyze/route", { method: "POST", body: { model, target } });
+      openRoute(data.route, label);
+    } catch (err) {
+      openRouteError(err.message);
+    }
+  }
+
+  // 冲突变体芯片点击（事件委托，分析面板每次重渲染都生效）
+  els.analysisBody.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-route-target]");
+    if (btn) openDraftRoute(btn);
+  });
+
   async function saveModel(andRehearse) {
+    state.checkedModel = clone(state.model); // 本次保存/检查对应的草稿
     window.Theater.loading(true);
     try {
       const payload = await api("/api/show", { method: "POST", body: { model: state.model } });
@@ -471,6 +496,7 @@
     try {
       const data = await api("/api/show");
       state.model = clone(data.model || blankModel());
+      state.checkedModel = clone(state.model); // 首屏分析即基于已保存草稿
       renderAll();
       renderAnalysis({ errors: data.errors || [], warnings: data.warnings || [], analysis: data.analysis });
       els.saveMeta.textContent = `当前已保存版本 v${data.version || 1}${data.saved_at ? "（" + data.saved_at.replace("T", " ") + "）" : ""}`;

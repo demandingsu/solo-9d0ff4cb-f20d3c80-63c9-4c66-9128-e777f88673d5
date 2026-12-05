@@ -297,6 +297,109 @@ input::placeholder { color: rgba(211,197,174,.45); }
 .dilemma-item .dl-label { font-weight: 800; color: var(--warn); font-size: .86rem; }
 .dilemma-item p { margin: 4px 0 0; font-size: .84rem; color: #f0dcb8; }
 
+/* 冲突清单中的“全部错误入场服装”变体按钮 */
+.ci-variant-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 7px 0 2px; }
+.ci-variant-label { flex-basis: 100%; font-size: .78rem; color: var(--muted); }
+button.chip-variant {
+  font-family: inherit; font-size: .8rem; line-height: 1.4; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 4px;
+  transition: transform .14s ease, border-color .15s ease, background .15s ease, color .15s ease;
+}
+button.chip-variant:hover,
+button.chip-variant:focus-visible {
+  outline: none; transform: translateY(-1px);
+  border-color: var(--gold); color: var(--gold-bright);
+  background: rgba(216, 179, 90, .16);
+  box-shadow: 0 4px 14px rgba(216, 179, 90, .18);
+}
+.chip-variant .rv-icon { font-size: .82em; opacity: .85; }
+
+/* 最短复现路线弹窗 */
+.route-modal-overlay {
+  position: fixed; inset: 0; z-index: 130;
+  background: rgba(10, 5, 9, .7); backdrop-filter: blur(3px);
+  display: flex; align-items: flex-start; justify-content: center;
+  padding: 5vh 18px 48px; overflow-y: auto;
+}
+.route-modal {
+  width: min(780px, 100%);
+  background: linear-gradient(180deg, var(--velvet-700), var(--velvet-800) 60%, #1a0d15);
+  border: 1px solid rgba(216, 179, 90, .45);
+  border-radius: 16px; box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.rm-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 18px 22px 14px; border-bottom: 1px solid var(--line);
+  background: rgba(20, 10, 16, .35);
+}
+.rm-head h3 { margin: 0; font-size: 1.16rem; color: var(--gold-bright); letter-spacing: .06em; }
+.rm-sub { margin: 5px 0 0; font-size: .83rem; color: var(--cream-dim); }
+.rm-head .rm-close { flex: none; width: 34px; height: 34px; }
+.rm-body { padding: 16px 22px 22px; }
+.rm-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rm-pill {
+  font-size: .78rem; font-weight: 700; padding: 3px 11px; border-radius: 999px;
+  border: 1px solid var(--line); color: var(--cream-dim); background: rgba(246, 236, 217, .05);
+}
+.rm-pill-change { color: var(--gold-bright); border-color: rgba(216, 179, 90, .55); background: rgba(216, 179, 90, .12); }
+.rm-pill-plain { color: #cfe4fa; border-color: rgba(127, 180, 232, .4); background: rgba(127, 180, 232, .09); }
+.rm-pill-bad { color: #ffb4b1; border-color: rgba(239, 111, 108, .5); background: rgba(239, 111, 108, .12); }
+
+.route-timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rt-step { display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: 0 12px; padding-bottom: 14px; }
+.rt-step:last-child { padding-bottom: 0; }
+.rt-rail { position: relative; display: flex; justify-content: center; }
+.rt-rail::before {
+  content: ""; position: absolute; top: 27px; bottom: -1px; width: 2px;
+  background: linear-gradient(180deg, rgba(216, 179, 90, .55), rgba(216, 179, 90, .12));
+}
+.rt-step:last-child .rt-rail::before { display: none; }
+.rt-dot {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: .8rem; font-weight: 900; margin-top: 2px; border: 1px solid; z-index: 1;
+  background: var(--velvet-800);
+}
+.rt-dot.rt-change { color: #2a1622; background: linear-gradient(135deg, var(--gold-bright), var(--gold)); border-color: var(--gold-bright); }
+.rt-dot.rt-noop { color: var(--info); border-color: rgba(127, 180, 232, .55); background: rgba(127, 180, 232, .14); }
+.rt-dot.rt-endpoint { color: #fff; background: var(--bad-deep); border-color: var(--bad); }
+.rt-card {
+  border: 1px solid rgba(246, 236, 217, .14); border-radius: 12px;
+  padding: 10px 14px; background: rgba(20, 10, 16, .42);
+}
+.rt-step-end .rt-card { border-color: rgba(239, 111, 108, .5); background: rgba(143, 43, 43, .16); }
+.rt-scene { font-weight: 800; color: var(--cream); font-size: .95rem; }
+.rt-scene-id { font-size: .72rem; color: var(--muted); font-weight: 600; margin-left: 6px; }
+.rt-entry { font-size: .8rem; color: var(--muted); margin: 4px 0 7px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.rt-entry-label { color: var(--muted); }
+.rt-costume {
+  background: rgba(246, 236, 217, .08); border: 1px solid rgba(246, 236, 217, .18);
+  border-radius: 999px; padding: 0 9px; font-size: .76rem; color: var(--cream-dim);
+}
+.rt-action { border-radius: 9px; padding: 7px 11px; font-size: .86rem; font-weight: 700; line-height: 1.5; }
+.rt-action.rt-change { background: rgba(216, 179, 90, .14); border: 1px solid rgba(216, 179, 90, .45); color: var(--gold-bright); }
+.rt-action.rt-noop { background: rgba(127, 180, 232, .09); border: 1px solid rgba(127, 180, 232, .35); color: #cfe4fa; }
+.rt-conflict-box {
+  background: rgba(239, 111, 108, .12); border: 1px solid rgba(239, 111, 108, .5);
+  color: #ffd0cf; border-radius: 9px; padding: 8px 11px; font-size: .85rem; font-weight: 700; line-height: 1.55;
+}
+.rm-rule { margin: 14px 0 0; font-size: .78rem; color: var(--muted); border-top: 1px dashed rgba(246, 236, 217, .16); padding-top: 10px; line-height: 1.6; }
+.route-loading { display: flex; align-items: center; gap: 12px; color: var(--gold-bright); font-weight: 700; padding: 28px 4px; }
+.route-loading .spinner { width: 28px; height: 28px; border-width: 3px; flex: none; }
+.route-empty { color: var(--cream-dim); padding: 18px 4px; font-size: .92rem; line-height: 1.7; }
+.route-error { color: #ffb4b1; }
+.rm-actions { text-align: right; margin-top: 12px; }
+body.route-modal-open { overflow: hidden; }
+
+@media (max-width: 640px) {
+  .route-modal-overlay { padding: 10px 8px 28px; }
+  .rm-head { padding: 14px 14px 12px; }
+  .rm-body { padding: 14px; }
+  .rt-step { grid-template-columns: 30px minmax(0, 1fr); gap: 0 9px; }
+  .rt-dot { width: 22px; height: 22px; font-size: .72rem; }
+  .rt-rail::before { top: 23px; }
+}
+
 .rule-list { margin: 0; padding-left: 20px; color: var(--cream-dim); }
 .rule-list li { margin-bottom: 9px; }
 .rule-list.compact li { margin-bottom: 6px; font-size: .86rem; }

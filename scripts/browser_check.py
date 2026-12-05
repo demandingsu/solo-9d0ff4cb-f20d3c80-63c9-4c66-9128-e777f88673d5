@@ -118,24 +118,59 @@ def main() -> int:
         print("tree nodes:", tree_count)
         assert tree_count == 5, tree_count  # n1 根 + 分支A n2/n3/n4 + 分支B n5
 
-        # 5. 冲突样板：录入页自动检查 -> 保存并试排 -> 冲突界面
+        # 5. 冲突样板（报幕前缀版）：录入页自动检查 -> 点开错误服装变体的最短路线
         page.goto(BASE + "/setup?sample=demo_conflict", wait_until="networkidle")
         page.wait_for_selector(".conflict-item", timeout=20000)
+        page.wait_for_selector(".chip-variant", timeout=10000)
         page.screenshot(path=str(SHOTS / "09-conflict-analysis.png"), full_page=True)
         conflict_text = page.locator("#analysisBody").inner_text()
         assert "礼服红" in conflict_text and "铠甲" in conflict_text
+        # 2 条冲突 × 每条 2 种错误入场服装 = 4 个可点击变体芯片
+        variant_count = page.locator(".chip-variant").count()
+        assert variant_count == 4, f"variant chips={variant_count}"
 
+        # 录入页：点开《舞会》/ 需要礼服红 / 错误入场“铠甲”的变体
+        page.click(".chip-variant[data-scene-id='s2'][data-current='铠甲']")
+        page.wait_for_selector("#routeModal:not([hidden]) .route-timeline", timeout=15000)
+        page.wait_for_function(
+            "() => document.querySelectorAll('#routeModal .rt-step').length === 3",
+            timeout=10000)
+        modal_text = page.locator("#routeModal").inner_text()
+        assert "报幕·全员登台" in modal_text and "序幕·客厅" in modal_text, modal_text[:300]
+        assert "铠甲" in modal_text and "换装" in modal_text
+        assert "场次最少" in modal_text
+        setup_route_shots = SHOTS / "12-setup-route-s2-armor.png"
+        page.screenshot(path=str(setup_route_shots), full_page=True)
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#routeModal", state="hidden", timeout=5000)
+
+        # 保存并开始试排 -> 试排页冲突界面（提示撤下、选场锁定）
         page.click("#saveRehearseBtn")
         page.wait_for_url("**/rehearse?new=1", timeout=15000)
         page.wait_for_selector("#cueBody .cue-status.conflict", timeout=20000)
         page.wait_for_selector("#cueBody .conflict-item", timeout=10000)
+        page.wait_for_selector("#cueBody .chip-variant", timeout=10000)
         page.wait_for_timeout(600)
         page.screenshot(path=str(SHOTS / "10-conflict-rehearse.png"), full_page=True)
         locked = page.locator("#nextChoices .ending-locked").count()
         assert locked == 1
         apply_buttons = page.locator("#cueBody [data-action='apply-change']").count()
         assert apply_buttons == 0
-        print("conflict rehearsal UI correct")
+
+        # 试排页：点开《战场》/ 错误入场“礼服红”变体 -> 会话快照起点路线
+        page.click("#cueBody .chip-variant[data-scene-id='s3'][data-current='礼服红']")
+        page.wait_for_selector("#routeModal:not([hidden]) .route-timeline", timeout=15000)
+        page.wait_for_function(
+            "() => document.querySelectorAll('#routeModal .rt-step').length === 3",
+            timeout=10000)
+        rtext = page.locator("#routeModal").inner_text()
+        assert "礼服红" in rtext and "换装" in rtext and "战场" in rtext
+        sub_text = page.locator("#routeModalSub").inner_text()
+        assert "会话节点《报幕·全员登台》入场状态" in sub_text, sub_text
+        page.screenshot(path=str(SHOTS / "13-rehearse-route-s3-red.png"), full_page=True)
+        page.click("#routeModal .rm-close")
+        page.wait_for_selector("#routeModal", state="hidden", timeout=5000)
+        print("conflict merged list + shortest route modals (setup & rehearse) OK")
 
         # 6. 帮助页渲染
         page.goto(BASE + "/help", wait_until="networkidle")

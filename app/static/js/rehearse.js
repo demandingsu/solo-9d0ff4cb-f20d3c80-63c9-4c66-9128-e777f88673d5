@@ -1,7 +1,16 @@
 /* 互动试排台：节点树驱动的逐场提示、执行换装、场末选场与退回另选 */
 (function () {
   "use strict";
-  const { esc, toast, api, loading } = window.Theater;
+  const {
+    esc,
+    toast,
+    api,
+    loading,
+    conflictListHTML,
+    openRoute,
+    openRouteLoading,
+    openRouteError,
+  } = window.Theater;
 
   let session = null;
   let currentNid = null;
@@ -57,22 +66,32 @@
       html += "</div>";
     }
     if (conflicts && conflicts.length) {
-      html += '<div class="conflict-list">';
-      conflicts.forEach((c) => {
-        const currents = c.current_options && c.current_options.length ? c.current_options : [c.current];
-        html += `<div class="conflict-item">
-          <div class="ci-title">🎬 《${esc(c.scene_name)}》 · ${esc(c.actor_name)}</div>
-          <div class="ci-row">
-            <span class="costume-chip chip-required">需要：${esc(c.required)}</span>
-            <span class="costume-chip chip-current">当前：${currents.map(esc).join(" / ")}</span>
-          </div>
-          <p class="ci-msg">${esc(c.message)}</p>
-          ${c.trail && c.trail.length ? `<p class="ci-msg">到达路径：${c.trail.map(esc).join(" → ")}</p>` : ""}
-        </div>`;
-      });
-      html += "</div>";
+      html += '<p class="hint-text" style="margin:2px 0 0">每条冲突已合流列出全部错误入场服装；点击任一服装，按当前会话快照（本节点入场服装）显示场次最少的复现路线。</p>';
+      html += conflictListHTML(conflicts);
     }
     return html;
+  }
+
+  async function openSnapshotRoute(btn) {
+    if (!session) return;
+    const node = currentNode();
+    const target = {
+      scene_id: btn.dataset.sceneId,
+      actor_id: btn.dataset.actorId,
+      required: btn.dataset.required || "",
+      current: btn.dataset.current || "",
+    };
+    const label = `《${btn.dataset.sceneName || target.scene_id}》· ${btn.dataset.actorName || target.actor_id} · 错误入场“${target.current}”（会话节点《${sceneById(node.scene_id)?.name || node.scene_id}》入场状态）`;
+    openRouteLoading(label);
+    try {
+      const data = await api(
+        `/api/rehearsal/${session.id}/nodes/${node.id}/route`,
+        { method: "POST", body: { target } }
+      );
+      openRoute(data.route, label);
+    } catch (err) {
+      openRouteError(err.message);
+    }
   }
 
   function coverageHTML(coverage) {
@@ -425,6 +444,11 @@
   // ---------------------------------------------------------------- 事件委托
 
   document.addEventListener("click", (ev) => {
+    const routeBtn = ev.target.closest("[data-route-target]");
+    if (routeBtn) {
+      openSnapshotRoute(routeBtn);
+      return;
+    }
     const gotoBtn = ev.target.closest("[data-goto]");
     if (gotoBtn) {
       gotoNode(gotoBtn.dataset.goto);
